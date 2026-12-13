@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Mealtime Radio</title>
+<meta name="claude:search" content="Mealtime Radio picks a random YouTube video to watch while you eat. Pick a station tile from a horizontal carousel, like a car radio selector, and a random video from that category plays right away with a link to open it on YouTube.">
+<link rel="preconnect" href="https://www.youtube-nocookie.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Oswald:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#fff;--dim:rgba(255,255,255,.7);--hi:#fff;--bg:#1a1410}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Oswald,"Arial Narrow",Impact,sans-serif;overflow-x:clip;letter-spacing:.02em}
+.bg{position:fixed;inset:-40px;z-index:-1;background:radial-gradient(60% 50% at 20% 70%,#6b4a2f,transparent),radial-gradient(50% 60% at 80% 30%,#2d5a6b,transparent),radial-gradient(40% 40% at 60% 90%,#8a6a3a,transparent),#1a1410;filter:blur(30px) saturate(1.1);transition:background .6s}
+main{max-width:1100px;margin:0 auto;padding:18px 14px 32px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.dial{display:flex;align-items:center;gap:6px;width:100%;justify-content:center}
+.arrow{flex:none;width:44px;height:44px;border:0;background:none;color:var(--ink);font-size:30px;cursor:pointer;border-radius:50%;line-height:1;text-shadow:0 2px 6px #0008}
+.arrow:hover,.arrow:focus-visible{background:#ffffff1f;outline:none}
+.track{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 4px;scrollbar-width:none;max-width:min(760px,100%)}
+.track::-webkit-scrollbar{display:none}
+.tile{flex:none;scroll-snap-align:center;width:clamp(72px,17vw,108px);aspect-ratio:1;border:3px solid transparent;border-radius:4px;padding:0;cursor:pointer;display:grid;place-items:center;overflow:hidden;opacity:.72;transform:scale(.92);transition:transform .18s,opacity .18s,border-color .18s,box-shadow .18s;box-shadow:0 4px 14px #0007}
+.tile:hover{opacity:.95}
+.tile:focus-visible{outline:2px dashed #fff;outline-offset:3px}
+.tile.on{opacity:1;transform:scale(1.06);border-color:var(--hi);box-shadow:0 0 0 2px #0006,0 8px 26px #000a}
+.logo{font-family:Bungee,Impact,sans-serif;line-height:.9;text-align:center;padding:6px;font-size:clamp(13px,3vw,19px);pointer-events:none}
+.logo small{display:block;font:700 .55em Oswald,sans-serif;letter-spacing:.12em;margin-top:3px}
+.bar{display:flex;align-items:center;gap:10px;font:700 13px Oswald,sans-serif;color:var(--dim)}
+.bar b{display:inline-grid;place-items:center;min-width:26px;height:20px;border:2px solid var(--dim);border-radius:4px 4px 8px 8px;font-size:11px;padding:0 4px}
+.prog{width:120px;height:2px;background:#ffffff55;position:relative}
+.prog i{position:absolute;top:-2px;height:6px;width:14px;background:#fff;border-radius:2px;transition:left .2s}
+h1{margin:4px 0 0;font:700 clamp(22px,4vw,30px)/1.05 Oswald,sans-serif;text-transform:uppercase;text-align:center;text-shadow:0 2px 8px #000a}
+.now{margin:0;text-align:center;text-transform:uppercase;font-weight:500;font-size:clamp(14px,2.4vw,17px);line-height:1.25;text-shadow:0 2px 8px #000a;max-width:720px}
+.now span{display:block;color:var(--dim);font-size:.9em}
+.screen{width:100%;max-width:min(960px,calc((100vh - 330px)*16/9));min-width:min(100%,320px);aspect-ratio:16/9;background:#000;border-radius:6px;overflow:hidden;box-shadow:0 18px 50px #000b;margin-top:6px;position:relative}
+.screen iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.hint{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim);font-size:18px;text-transform:uppercase;text-align:center;padding:20px}
+.acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;border:2px solid #fff;background:#0006;color:#fff;font:700 15px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.06em;text-decoration:none;cursor:pointer}
+.btn:hover,.btn:focus-visible{background:#fff;color:#111;outline:none}
+.btn svg{width:18px;height:18px;fill:currentColor}
+.keys{color:var(--dim);font-size:13px;text-align:center;margin-top:4px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="bg" id="bg"></div>
+<main>
+  <div class="dial">
+    <button class="arrow" id="prev" aria-label="Previous station">&#8249;</button>
+    <div class="track" id="track" role="listbox" aria-label="Stations"></div>
+    <button class="arrow" id="next" aria-label="Next station">&#8250;</button>
+  </div>
+  <div class="bar" aria-hidden="true"><b>&#8592;</b><div class="prog"><i id="dot"></i></div><b>&#8594;</b></div>
+  <h1 id="name">Mealtime Radio</h1>
+  <p class="now" id="now">Tap a station to start a random video</p>
+  <div class="screen" id="screen"><div class="hint">Tap a station above.<br>One tap, one random video.</div></div>
+  <div class="acts">
+    <button class="btn" id="shuffle"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-3 4 3 4H17v-3l4 4-4 4v-3h-3.6l-3.9-5.2L5.6 16H3v-2h1.6l3-4-3-4H3V4h2.6l3.9 5.2L12.4 4H17z"/></svg>Shuffle</button>
+    <a class="btn" id="yt" href="https://www.youtube.com" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8zM9.7 15.1V8.9L15.5 12l-5.8 3.1z"/></svg>Open on YouTube</a>
+  </div>
+  <div class="keys">Arrow keys change station &middot; Space shuffles</div>
+</main>
+<script>
+{
+const S=[
+ {n:"Snack Facts FM",l:"SNACK<br>FACTS<small>FM</small>",bg:"linear-gradient(135deg,#ffd23f,#ff8c1a)",fg:"#3a1600",glow:"#ff9d2e",v:[
+  ["or7HNFrK3Lg","Something Is Very Wrong Inside Neptune","Kurzgesagt"],["QW_jlUn4gA8","This Is What a Godlike Civilization Would Look Like","Kurzgesagt"],["_y9JuojAIg0","We Finally Know More About Humanity's First Civilization","Kurzgesagt"],["_Jm620Z6wyo","This AI Company Has No Shame","Kurzgesagt"],["ExvEIOWB-H0","Ten Minute History: The Viking Age","History Matters"],["EIkeRBP5nDg","Ten Minute History: The Fall of Rome","History Matters"],["NeVJDd1XhIk","Ten Minute History: The French Revolution and Napoleon","History Matters"],["obzqMCu8vGs","Ten Minute History: World War One","History Matters"],["KnviRvdmFTc","The History of the World in 20 Minutes","Fun History"],["NF3u8Ju9aAg","The Cold War Explained in 15 Minutes","The Life Guide"]]},
+ {n:"Laugh Track Radio",l:"LAUGH<br>TRACK<small>RADIO</small>",bg:"radial-gradient(circle at 30% 30%,#ff5fa2,#c2185b)",fg:"#fff",glow:"#e0407f",v:[
+  ["aLcysfNdQMg","Stealing from Self-Checkout","Marie Faustin"],["u0M0FpOHxNk","Black Thoughts, White Words","Gary Simons"],["ibVwBUNjgOE","John Novosad: Full Special","Dry Bar Comedy"],["SnOQQ_FQGns","Bob Zany: Full Special","Dry Bar Comedy"],["8d9llJSCMWo","The Best of Romesh Ranganathan's Irrational","Universal Comedy"],["TpXiDA46-6U","Top 10 British Comedy Scenes","Ave It!"],["0jg6rNXWVb8","Iconic Skits from Key and Peele","Comedy Central UK"],["RrFTC23tCu4","25 Minutes of Key and Peele's Best Sketches","Comedy Central UK"],["CoFjr3pgjCg","All-Time Most Watched Sketches","Key & Peele"],["koqBd2H6UqU","Top 5 Most-Watched Pretaped Sketches, Season 49","Saturday Night Live"]]},
+ {n:"Cozy Kitchen 98.6",l:"COZY<br>KITCHEN<small>98.6</small>",bg:"linear-gradient(160deg,#2e7d4f,#174d2f)",fg:"#ffe9b8",glow:"#3f9a62",v:[
+  ["mhDJNfV7hjk","Quick & Easy Recipes","Gordon Ramsay"],["akWA8-6s6us","What I Learned in Restaurants That Made My Home Cooking Better","Andy Cooks"],["BjqmgEF7F04","How One of NYC's Best Chefs Makes the Perfect Steak","Bon Appétit"],["8VY0RnxaZJc","Cooking Chicken from Beginner to Michelin","Fallow"],["xniS7kMpW4I","The 5 Sauces Every Chef Needs to Learn","Fallow"],["IzGqMpBIs8o","I Challenged Every YouTube Chef","Nick DiGiovanni"],["67M1c8cpbvg","A Day with the Sous Chef","Bon Appétit"]]},
+ {n:"Street Eats Live",l:"STREET<br>EATS<small>LIVE</small>",bg:"linear-gradient(135deg,#e53935,#8e1414)",fg:"#ffdd55",glow:"#e04a3a",v:[
+  ["wBCaiXxhbsY","The Ultimate Thailand Street Food Tour","KarissaEats"],["767xPIjTm2A","Vietnam $100 Street Food Challenge","Best Ever Food Review Show"],["qNwMZ8Sdon8","Ultimate Istanbul Food Tour","Nat Geo and Mark Wiens"],["xbgbUdJZPr4","48 Hours in Vienna Street Food","Food Tour"],["kFLAxqZYBOo","14 Hour Chinese Food Tour in Guizhou","The Food Ranger"],["RZa999GiFSo","$100 Chinatown Street Food in New York","Best Ever Food Review Show"],["bpd6uGHpoYY","Thai Street Food at Chatuchak Weekend Market","Mark Wiens"],["31ks6E2LtEI","Kyoto Street Food Tour 2026","Experience Japan"]]},
+ {n:"Wanderwave",l:"WANDER<br>WAVE<small>TRAVEL</small>",bg:"linear-gradient(180deg,#47c6e6,#1e5fa8)",fg:"#fff",glow:"#3a9fd8",v:[
+  ["NUrfMvMdddk","Shanghai Vlog: City Walks, Cafes and Yu Garden","Allison You"],["J6T8mgt_6tE","Solo Trip in Shanghai","Jen"],["_cEPt6dnlV4","Solo Travelling Japan in My 20s Changed My Life","Kalani James Lenehan"],["9cOF-MEhLZQ","Solo Travelling Japan in My 20s","Kalani James Lenehan"],["BQZ8RLs7Mdk","Japan Is a Software Engineer's Dream","gazi"],["CAvetWH0mkQ","3 Days in Kanazawa","Sam and Victor"],["-CBsRXUiscg","Japan Vlog: Matcha and Omakase","Allison Baek"],["8uygyPgsMs0","Istanbul 4K Walking Tour","my delicious trips"],["6WszAQlhYP8","4K Walk: Jersey City Waterfront","4K WALK"]]},
+ {n:"Rust & Shine",l:"RUST<br>&amp;SHINE<small>RESTORE</small>",bg:"linear-gradient(135deg,#5a3a22,#2a1a0f)",fg:"#f2a64a",glow:"#a8642c",v:[
+  ["dXqLzc_2Dy8","A Gentleman's Machine from the 1900s","Restoration Road"],["BhPd6Y09O4o","Can I Make This Rusty Guillotine Cut Again?","TysyTube Restoration"],["t-Yih1FTlbA","This Ancient Machine Cuts Cheese Better Than Modern Ones","Cool Again Restoration"],["JgQy9xwFru0","Restoring a Completely Seized Vintage Rivet Gun","Olden Restoration"],["UeyJQGjzZek","I Restored the World's Smallest Working Stove","TysyTube Restoration"],["fhUSuumF9pc","I Restored a Destroyed Casino Roulette","TysyTube Restoration"],["-pDZR2bsbyU","Restoring Very Old Leather Derby Shoes","LS Maker"],["eUcXlSjy_dY","Vintage 1943 Chronograph Watch Restoration","Red Dead Restoration"],["ryJcdUspBqw","150 Years Underground: Antique Pliers Restoration","Antique Restorations"],["QXIyPqyeAfg","Abandoned BMW M5 Restoration","Restoration Kamasutra"]]},
+ {n:"Wild Air",l:"WILD<br>AIR<small>NATURE</small>",bg:"linear-gradient(135deg,#9ccc65,#33691e)",fg:"#142b06",glow:"#6fa23a",v:[
+  ["vZnMcN1fz_4","Nature's Most Ingenious Hunting Tactics","BBC Earth"],["he8iI9_ioyk","Strange Animal Relationships","Nat Geo Animals"],["9cm753kp0uo","Wild Connection","Jack Zakrajsek"],["0fts6x_EE_E","The Secret Life of Orangutans","National Geographic"],["awd9QeAiQGA","Nature's Most Extraordinary Moments in 4K","BBC Earth Relax"],["3Rf0dIk_Eec","8 Minutes of Baby Animals","Nat Geo Animals"],["rn6R4ncd2OU","Amazing Clownfish Teamwork","BBC Earth"],["1z0bhcTHOMQ","The Most Dramatic Moments from the Natural World","BBC Earth"],["1Aff5rr_9kQ","Friends with Benefits in the Wild","National Geographic"]]},
+ {n:"Gear Lab",l:"GEAR<br>LAB<small>SCIENCE</small>",bg:"linear-gradient(135deg,#ececec,#9aa4ad)",fg:"#1b2a38",glow:"#9fb2c4",v:[
+  ["ekUbBot8tDA","5 Easy At-Home Science Experiments","Mark Rober"],["AHV02JrQyds","40 Crazy Science Experiments","Inventor 101"],["guLLOHkn4lo","SuperTurbo: The Ultimate Turbocharger?","Engineering Explained"],["O245IDby_pU","Are Hypercar Engines Better Than Formula 1?","Engineering Explained"],["UzbrnZ-zWkk","20 Innovations That Changed Cars Forever","Engineering Explained"],["3eC5FFoCq4s","Hybrids Are Really Hard on Engines","Engineering Explained"],["hJSbro3EBnY","Fact-Checking Every Stunt in the Tesla Roadster Reveal","Engineering Explained"],["tqcThEqoYmA","Casually Explained: Engineering","Casually Explained"]]},
+ {n:"8-Bit Bites",l:"8-BIT<br>BITES<small>GAMES</small>",bg:"linear-gradient(135deg,#7c3aed,#2b0f6b)",fg:"#7ff7c8",glow:"#7c3aed",v:[
+  ["uJvpRGibFhg","The Untold Story of the Nintendo Entertainment System","Video Game History Foundation"],["Y6UDUGxWK98","The First Video Game Wasn't What You Think","Diamond Plus Documentary"],["6j-HWM753lc","Rise and Fall of Atari","FD Finance"],["XztDN3ej3sU","How Speedrunners Beat Portal in 5 Minutes","tomatoanus"],["QNhF3gblgII","The Impossible GoldenEye Speedrun Explained","Bismuth"],["ehtAl1RMrfI","Mirror's Edge Speedrun Explained","tomatoanus"],["gLJ3tIjrcIE","6 Speedruns That Are Absurdly Long","Xem"],["byKp3wxh8q0","The Most Underrated Mario Speedrun","Kosmic"]]}
+];
+const $=id=>document.getElementById(id);
+const track=$("track"),screen=$("screen"),yt=$("yt");
+track.innerHTML=S.map((s,i)=>`<button class="tile" role="option" id="t${i}" style="background:${s.bg};color:${s.fg}" aria-label="${s.n}"><span class="logo">${s.l}</span></button>`).join("");
+const tiles=[...track.children];
+let cur=-1,last={};
+const store=(k,v)=>{try{v===undefined?v=localStorage.getItem(k):localStorage.setItem(k,v)}catch(e){v=null}return v};
+const esc=t=>t.replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+function play(i){
+  const s=S[i];let k;
+  do{k=Math.floor(Math.random()*s.v.length)}while(s.v.length>1&&k===last[i]);
+  last[i]=k;const [id,t,c]=s.v[k];
+  screen.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1" title="${esc(t)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+  $("now").innerHTML=`${esc(t)}<span>${esc(c)}</span>`;
+  yt.href="https://www.youtube.com/watch?v="+id;
+}
+function tune(i,go=true){
+  i=(i+S.length)%S.length;
+  tiles.forEach((t,j)=>{t.classList.toggle("on",j===i);t.setAttribute("aria-selected",j===i)});
+  tiles[i].scrollIntoView({inline:"center",block:"nearest",behavior:"smooth"});
+  $("name").textContent=S[i].n;
+  $("dot").style.left=(i/(S.length-1))*106+"px";
+  $("bg").style.background=`radial-gradient(60% 50% at 20% 70%,${S[i].glow},transparent),radial-gradient(50% 60% at 80% 30%,#2d5a6b,transparent),radial-gradient(40% 40% at 60% 90%,#8a6a3a,transparent),#1a1410`;
+  cur=i;store("station",i);
+  if(go)play(i);
+}
+tiles.forEach((t,i)=>t.onclick=()=>i===cur?play(i):tune(i));
+$("prev").onclick=()=>tune(cur-1);
+$("next").onclick=()=>tune(cur+1);
+$("shuffle").onclick=()=>cur<0?tune(Math.floor(Math.random()*S.length)):play(cur);
+document.addEventListener("keydown",e=>{
+  if(e.target.closest&&e.target.closest("input,textarea"))return;
+  if(e.key==="ArrowLeft"){e.preventDefault();tune(cur-1)}
+  else if(e.key==="ArrowRight"){e.preventDefault();tune(cur+1)}
+  else if(e.key===" "&&e.target.tagName!=="BUTTON"){e.preventDefault();$("shuffle").click()}
+});
+const saved=parseInt(store("station"),10);
+tune(Number.isInteger(saved)&&saved>=0&&saved<S.length?saved:0,false);
+}
+</script>
+</body>
+</html>
