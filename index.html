@@ -78,7 +78,6 @@ body.fs.idle .wake{display:block;position:fixed;inset:0;z-index:2;clip-path:poly
   <div class="screen" id="screen"><button class="hint" id="start" aria-label="Play a random video"><span class="play">&#9654;</span>Tap anywhere to play</button></div>
   <div class="acts">
     <button class="btn" id="shuffle"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-3 4 3 4H17v-3l4 4-4 4v-3h-3.6l-3.9-5.2L5.6 16H3v-2h1.6l3-4-3-4H3V4h2.6l3.9 5.2L12.4 4H17z"/></svg>Shuffle</button>
-    <a class="btn" id="yt" href="https://www.youtube.com" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8zM9.7 15.1V8.9L15.5 12l-5.8 3.1z"/></svg>Open on YouTube</a>
     <button class="btn" id="fs"><svg viewBox="0 0 24 24"><path d="M3 3h7v2H5v5H3V3zm11 0h7v7h-2V5h-5V3zM3 14h2v5h5v2H3v-7zm16 0h2v7h-7v-2h5v-5z"/></svg><span id="fsl">Fullscreen</span></button>
   </div>
   <div class="wake" id="wake"></div>
@@ -107,7 +106,7 @@ const S=[
   ["uJvpRGibFhg","The Untold Story of the Nintendo Entertainment System","Video Game History Foundation"],["Y6UDUGxWK98","The First Video Game Wasn't What You Think","Diamond Plus Documentary"],["6j-HWM753lc","Rise and Fall of Atari","FD Finance"],["XztDN3ej3sU","How Speedrunners Beat Portal in 5 Minutes","tomatoanus"],["QNhF3gblgII","The Impossible GoldenEye Speedrun Explained","Bismuth"],["ehtAl1RMrfI","Mirror's Edge Speedrun Explained","tomatoanus"],["gLJ3tIjrcIE","6 Speedruns That Are Absurdly Long","Xem"],["byKp3wxh8q0","The Most Underrated Mario Speedrun","Kosmic"]]}
 ];
 const $=id=>document.getElementById(id);
-const track=$("track"),screen=$("screen"),yt=$("yt");
+const track=$("track"),screen=$("screen");
 track.innerHTML=S.map((s,i)=>`<button class="tile" role="option" id="t${i}" style="background:${s.bg};color:${s.fg}" aria-label="${s.n}"><span class="logo">${s.l}</span></button>`).join("");
 const tiles=[...track.children];
 let cur=-1,last={};
@@ -116,17 +115,16 @@ const esc=t=>t.replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 function play(i){
   const s=S[i];let k;
   do{k=Math.floor(Math.random()*s.v.length)}while(s.v.length>1&&k===last[i]);
-  last[i]=k;const [id,t,c]=s.v[k];
+  last[i]=k;const [id,t,c]=s.v[k];vid=id;
   const f=screen.querySelector("iframe");
   if(f&&ready){cmd("loadVideoById",[id]);f.title=t}
   else if(!f){
     ready=false;
-    screen.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1&enablejsapi=1&fs=0&origin=${encodeURIComponent(location.origin)}" title="${esc(t)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+    screen.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1&enablejsapi=1&fs=0&cc_load_policy=0&origin=${encodeURIComponent(location.origin)}" title="${esc(t)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
     const n=screen.firstChild;n.onload=()=>n.contentWindow.postMessage('{"event":"listening","id":1}',"*");
   }else{queued=id}
   paused=false;dur=0;pos=0;
   $("now").innerHTML=`${esc(t)}<span>${esc(c)}</span>`;
-  yt.href="https://www.youtube.com/watch?v="+id;
 }
 function tune(i,go=true){
   i=(i+S.length)%S.length;
@@ -142,7 +140,7 @@ tiles.forEach((t,i)=>t.onclick=()=>i===cur?play(i):tune(i));
 $("prev").onclick=()=>tune(cur-1);
 $("next").onclick=()=>tune(cur+1);
 $("shuffle").onclick=()=>cur<0?tune(Math.floor(Math.random()*S.length)):play(cur);
-let paused=false,ready=false,queued=null,dur=0,pos=0;
+let paused=false,ccOff=null,vid=null,ready=false,queued=null,dur=0,pos=0;
 const cmd=(fn,args=[])=>{const f=screen.querySelector("iframe");if(f)f.contentWindow.postMessage(JSON.stringify({event:"command",func:fn,args}),"*")};
 window.addEventListener("message",e=>{if(!/youtube/.test(e.origin))return;let d;try{d=JSON.parse(e.data)}catch(x){return}
   const i=d.info||{};
@@ -150,7 +148,7 @@ window.addEventListener("message",e=>{if(!/youtube/.test(e.origin))return;let d;
   if(typeof i.duration==="number"&&i.duration>0)dur=i.duration;
   if(typeof i.currentTime==="number")pos=i.currentTime;
   const st=i.playerState;
-  if(st===1)paused=false;else if(st===2)paused=true;
+  if(st===1){paused=false;if(ccOff!==vid){ccOff=vid;cmd("unloadModule",["captions"]);cmd("unloadModule",["cc"])}}else if(st===2)paused=true;
   else if(st===0&&dur>60&&pos>=dur-3)play(cur);
 });
 const fsOn=()=>!!document.fullscreenElement;
