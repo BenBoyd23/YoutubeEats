@@ -14,7 +14,7 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Oswald,"Arial Narrow",Impact,sans-serif;overflow-x:clip;letter-spacing:.02em}
-.bg{position:fixed;inset:-40px;z-index:-1;background:radial-gradient(60% 50% at 20% 70%,#6b4a2f,transparent),radial-gradient(50% 60% at 80% 30%,#2d5a6b,transparent),radial-gradient(40% 40% at 60% 90%,#8a6a3a,transparent),#1a1410;filter:blur(30px) saturate(1.1);transition:background .6s}
+.bg{position:fixed;inset:-40px;z-index:-1;background:radial-gradient(60% 50% at 20% 70%,#6b4a2f,transparent),radial-gradient(50% 60% at 80% 30%,#2d5a6b,transparent),radial-gradient(40% 40% at 60% 90%,#8a6a3a,transparent),#1a1410;pointer-events:none}
 main{max-width:1100px;margin:0 auto;padding:18px 14px 32px;display:flex;flex-direction:column;align-items:center;gap:10px}
 .dial{display:flex;align-items:center;gap:6px;width:100%;justify-content:center}
 .arrow{flex:none;width:44px;height:44px;border:0;background:none;color:var(--ink);font-size:30px;cursor:pointer;border-radius:50%;line-height:1;text-shadow:0 2px 6px #0008}
@@ -98,8 +98,14 @@ function play(i){
   const s=S[i];let k;
   do{k=Math.floor(Math.random()*s.v.length)}while(s.v.length>1&&k===last[i]);
   last[i]=k;const [id,t,c]=s.v[k];
-  screen.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1&enablejsapi=1" title="${esc(t)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
-  paused=false;const f=screen.firstChild;f.onload=()=>f.contentWindow.postMessage('{"event":"listening","id":1}',"*");
+  const f=screen.querySelector("iframe");
+  if(f&&ready){cmd("loadVideoById",[id]);f.title=t}
+  else if(!f){
+    ready=false;
+    screen.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}" title="${esc(t)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+    const n=screen.firstChild;n.onload=()=>n.contentWindow.postMessage('{"event":"listening","id":1}',"*");
+  }else{queued=id}
+  paused=false;dur=0;pos=0;
   $("now").innerHTML=`${esc(t)}<span>${esc(c)}</span>`;
   yt.href="https://www.youtube.com/watch?v="+id;
 }
@@ -117,9 +123,17 @@ tiles.forEach((t,i)=>t.onclick=()=>i===cur?play(i):tune(i));
 $("prev").onclick=()=>tune(cur-1);
 $("next").onclick=()=>tune(cur+1);
 $("shuffle").onclick=()=>cur<0?tune(Math.floor(Math.random()*S.length)):play(cur);
-let paused=false;
-const cmd=fn=>{const f=screen.querySelector("iframe");if(f)f.contentWindow.postMessage(JSON.stringify({event:"command",func:fn,args:[]}),"*")};
-window.addEventListener("message",e=>{if(!/youtube/.test(e.origin))return;try{const d=JSON.parse(e.data),st=d.info&&d.info.playerState;if(st===1)paused=false;else if(st===2)paused=true;else if(st===0)play(cur)}catch(x){}});
+let paused=false,ready=false,queued=null,dur=0,pos=0;
+const cmd=(fn,args=[])=>{const f=screen.querySelector("iframe");if(f)f.contentWindow.postMessage(JSON.stringify({event:"command",func:fn,args}),"*")};
+window.addEventListener("message",e=>{if(!/youtube/.test(e.origin))return;let d;try{d=JSON.parse(e.data)}catch(x){return}
+  const i=d.info||{};
+  if(d.event==="onReady"||d.event==="initialDelivery"){ready=true;if(queued){cmd("loadVideoById",[queued]);queued=null}}
+  if(typeof i.duration==="number"&&i.duration>0)dur=i.duration;
+  if(typeof i.currentTime==="number")pos=i.currentTime;
+  const st=i.playerState;
+  if(st===1)paused=false;else if(st===2)paused=true;
+  else if(st===0&&dur>60&&pos>=dur-3)play(cur);
+});
 const SKIP=new Set(["Shift","Control","Alt","Meta","Tab","CapsLock","Escape","ContextMenu","OS"]);
 document.addEventListener("keydown",e=>{
   if(e.ctrlKey||e.metaKey||e.altKey||SKIP.has(e.key)||/^F\d+$/.test(e.key)||e.repeat)return;
